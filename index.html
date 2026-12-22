@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘 뭐 먹지?</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    max-width: 480px; margin: 0 auto; padding: 24px 16px calc(96px + env(safe-area-inset-bottom));
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: #20302a; background: #fff; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  h1 { margin: 0 0 20px; font-size: 26px; }
+  h2 { margin: 18px 0 8px; font-size: 14px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid #e3a72f; outline-offset: 2px; }
+  .options button {
+    min-height: 44px; padding: 8px 14px; font-size: 15px;
+    color: inherit; background: #fff; border: 1px solid #b9c4be; border-radius: 10px;
+  }
+  .options button[aria-pressed="true"] { color: #fff; background: #1f6b4a; border-color: #1f6b4a; }
+  #list {
+    list-style: none; margin: 28px 0 0; padding: 0; scroll-margin-top: 16px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  #list li { padding: 13px 12px; background: #edf5f0; border-radius: 10px; }
+  #message {
+    position: fixed; left: 0; right: 0; bottom: 0; width: 100%; min-height: 60px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    font-weight: bold; color: #fff; background: #17503a; border: 0;
+  }
+</style>
+</head>
+<body>
+<h1>오늘 뭐 먹지?</h1>
+<div id="cats"></div>
+<ul id="list"></ul>
+<button id="message" type="button" aria-live="polite"></button>
+
+<script src="foods.js"></script>
+<script>
+const CATS = [
+  ["끼니", ["아침", "점심", "저녁"]],
+  ["종류", ["한식", "양식", "중식", "일식", "멕시칸", "아시안"]],
+  ["맵기", ["매운 것", "안 매운 것"]],
+  ["주재료", ["밥", "면", "빵", "떡", "고기·기타"]],
+  ["온도", ["뜨거운 것", "차가운 것"]]
+];
+const cats = document.getElementById("cats");
+const list = document.getElementById("list");
+const message = document.getElementById("message");
+const picks = [null, null, null, null, null]; // null은 "상관없음"
+
+// foods.js가 없거나 쉼표가 빠지면 목록을 읽을 수 없다
+let foods = null;
+try { if (!FOODS.includes(undefined)) foods = FOODS; } catch {}
+
+function matchFoods(picks) {
+  return foods.filter(food => picks.every((pick, i) =>
+    pick === null || (i === 0 ? food[1].split(" ").includes(pick) : food[i + 1] === pick)));
+}
+
+function showResult() {
+  const found = foods && picks.some(pick => pick !== null) ? matchFoods(picks) : [];
+  list.replaceChildren(...found.map(food => {
+    const li = document.createElement("li");
+    li.textContent = food[0];
+    return li;
+  }));
+  if (!foods) message.textContent = "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
+  else if (picks.every(pick => pick === null)) message.textContent = "조건을 골라보세요.";
+  else if (!found.length) message.textContent = "딱 맞는 메뉴가 없어요. 조건을 하나 풀어보세요.";
+  else message.textContent = `추천 메뉴 ${found.length}개`;
+}
+
+cats.innerHTML = CATS.map(([title, options], i) => `<h2>${title}</h2><div class="options">` +
+  ["", ...options].map(option =>
+    `<button type="button" data-cat="${i}" data-val="${option}" aria-pressed="${!option}">${option || "상관없음"}</button>`
+  ).join("") + "</div>").join("");
+
+cats.onclick = event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  button.parentElement.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+  button.setAttribute("aria-pressed", "true");
+  picks[button.dataset.cat] = button.dataset.val || null;
+  showResult();
+};
+message.onclick = () => list.scrollIntoView({ behavior: "smooth" });
+
+showResult();
+</script>
+</body>
+</html>
