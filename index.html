@@ -84,8 +84,9 @@ function matchFoods(picks) {
     pick === null || (i === 0 ? food[1].split(" ").includes(pick) : food[i + 1] === pick)));
 }
 
-function showResult() {
-  const found = foods && picks.some(pick => pick !== null) ? matchFoods(picks) : [];
+function showResult(emptyMessage) {
+  const tooFew = picks.filter(pick => pick === null).length >= 4;
+  const found = foods && !tooFew ? matchFoods(picks) : [];
   list.replaceChildren(...found.map(food => {
     const li = document.createElement("li");
     if (pictures[food[6]]) {
@@ -98,7 +99,7 @@ function showResult() {
     return li;
   }));
   if (!foods) message.textContent = "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
-  else if (picks.every(pick => pick === null)) message.textContent = "조건을 골라보세요.";
+  else if (tooFew) message.textContent = emptyMessage;
   else if (!found.length) message.textContent = "딱 맞는 메뉴가 없어요. 조건을 하나 풀어보세요.";
   else message.textContent = `추천 메뉴 ${found.length}개`;
 }
@@ -114,11 +115,11 @@ cats.onclick = event => {
   button.parentElement.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
   button.setAttribute("aria-pressed", "true");
   picks[button.dataset.cat] = button.dataset.val || null;
-  showResult();
+  showResult("굶어");
 };
 message.onclick = () => list.scrollIntoView({ behavior: "smooth" });
 
-showResult();
+showResult("조건을 골라보세요.");
 </script>
 </body>
 </html>
