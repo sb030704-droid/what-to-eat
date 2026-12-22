@@ -23,7 +23,7 @@
   }
   .options button[aria-pressed="true"] { color: #fff; background: #1f6b4a; border-color: #1f6b4a; }
   #list {
-    list-style: none; margin: 28px 0 0; padding: 0; scroll-margin-top: 16px;
+    list-style: none; margin: 0; padding: 0;
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
   #list li {
@@ -31,18 +31,25 @@
     padding: 8px 10px; background: #edf5f0; border-radius: 10px;
   }
   #list img { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
-  #message {
+  #message { margin: 28px 0 12px; font-weight: bold; scroll-margin-top: 16px; }
+  #hungry { width: 260px; padding: 28px 20px 20px; text-align: center; color: inherit; border: 0; border-radius: 16px; }
+  #hungry::backdrop { background: rgb(0 0 0 / 0.5); }
+  #hungry p { margin: 0 0 22px; font-size: 36px; font-weight: bold; }
+  #hungry button { width: 100%; min-height: 44px; color: #fff; background: #1f6b4a; border: 0; border-radius: 10px; }
+  #search {
     position: fixed; left: 0; right: 0; bottom: 0; width: 100%; min-height: 60px;
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
-    font-weight: bold; color: #fff; background: #17503a; border: 0;
+    font-size: 18px; font-weight: bold; color: #fff; background: #17503a; border: 0;
   }
 </style>
 </head>
 <body>
 <h1>오늘 뭐 먹지?</h1>
 <div id="cats"></div>
+<p id="message" aria-live="polite"></p>
 <ul id="list"></ul>
-<button id="message" type="button" aria-live="polite"></button>
+<button id="search" type="button">검색</button>
+<dialog id="hungry"><p>굶어</p><form method="dialog"><button>닫기</button></form></dialog>
 
 <script src="foods.js"></script>
 <script src="icons.js"></script>
@@ -84,9 +91,13 @@ function matchFoods(picks) {
     pick === null || (i === 0 ? food[1].split(" ").includes(pick) : food[i + 1] === pick)));
 }
 
-function showResult(emptyMessage) {
-  const tooFew = picks.filter(pick => pick === null).length >= 4;
-  const found = foods && !tooFew ? matchFoods(picks) : [];
+function clearResult() {
+  list.replaceChildren();
+  message.textContent = foods ? "" : "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
+}
+
+function showResult() {
+  const found = matchFoods(picks);
   list.replaceChildren(...found.map(food => {
     const li = document.createElement("li");
     if (pictures[food[6]]) {
@@ -98,10 +109,7 @@ function showResult(emptyMessage) {
     li.append(food[0]);
     return li;
   }));
-  if (!foods) message.textContent = "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
-  else if (tooFew) message.textContent = emptyMessage;
-  else if (!found.length) message.textContent = "딱 맞는 메뉴가 없어요. 조건을 하나 풀어보세요.";
-  else message.textContent = `추천 메뉴 ${found.length}개`;
+  message.textContent = found.length ? `추천 메뉴 ${found.length}개` : "딱 맞는 메뉴가 없어요. 조건을 하나 풀어보세요.";
 }
 
 cats.innerHTML = CATS.map(([title, options], i) => `<h2>${title}</h2><div class="options">` +
@@ -115,11 +123,17 @@ cats.onclick = event => {
   button.parentElement.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
   button.setAttribute("aria-pressed", "true");
   picks[button.dataset.cat] = button.dataset.val || null;
-  showResult("굶어");
+  clearResult();
 };
-message.onclick = () => list.scrollIntoView({ behavior: "smooth" });
+document.getElementById("search").onclick = () => {
+  if (foods) {
+    if (picks.filter(pick => pick === null).length >= 4) return document.getElementById("hungry").showModal();
+    showResult();
+  }
+  message.scrollIntoView({ behavior: "smooth" });
+};
 
-showResult("조건을 골라보세요.");
+clearResult();
 </script>
 </body>
 </html>
