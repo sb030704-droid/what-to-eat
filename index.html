@@ -31,11 +31,19 @@
     padding: 8px 10px; background: #edf5f0; border-radius: 10px;
   }
   #list img { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
-  #message { margin: 28px 0 12px; font-weight: bold; scroll-margin-top: 16px; }
-  #hungry { width: 260px; padding: 28px 20px 20px; text-align: center; color: inherit; border: 0; border-radius: 16px; }
-  #hungry::backdrop { background: rgb(0 0 0 / 0.5); }
+  #result { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+  #message { margin: 0; font-weight: bold; scroll-margin-top: 28px; }
+  #spin { flex: none; min-height: 44px; padding: 8px 14px; font-weight: bold; color: #20302a; background: #f7d568; border: 0; border-radius: 10px; }
+  dialog { width: 260px; padding: 28px 20px 20px; text-align: center; color: inherit; border: 0; border-radius: 16px; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   #hungry p { margin: 0 0 22px; font-size: 36px; font-weight: bold; }
-  #hungry button { width: 100%; min-height: 44px; color: #fff; background: #1f6b4a; border: 0; border-radius: 10px; }
+  dialog button { width: 100%; min-height: 44px; color: #fff; background: #1f6b4a; border: 0; border-radius: 10px; }
+  #winner { margin: 0 0 16px; font-size: 20px; font-weight: bold; }
+  #window { height: 170px; margin-bottom: 16px; overflow: hidden; background: #edf5f0; border: 3px solid #17503a; border-radius: 12px; }
+  #reel div { height: 164px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 20px; font-weight: bold; }
+  #reel img { width: 96px; height: 96px; image-rendering: pixelated; }
+  #again:disabled { opacity: 0.4; }
+  #close { margin-top: 8px; color: inherit; background: #fff; border: 1px solid #b9c4be; }
   #search {
     position: fixed; left: 0; right: 0; bottom: 0; width: 100%; min-height: 60px;
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
@@ -46,10 +54,16 @@
 <body>
 <h1>오늘 뭐 먹지?</h1>
 <div id="cats"></div>
-<p id="message" aria-live="polite"></p>
+<div id="result"><p id="message" aria-live="polite"></p><button id="spin" type="button" hidden>룰렛 돌리기</button></div>
 <ul id="list"></ul>
 <button id="search" type="button">검색</button>
 <dialog id="hungry"><p>굶어</p><form method="dialog"><button>닫기</button></form></dialog>
+<dialog id="roulette">
+  <p id="winner" aria-live="polite"></p>
+  <div id="window"><div id="reel" aria-hidden="true"></div></div>
+  <button id="again" type="button">다시 돌리기</button>
+  <form method="dialog"><button id="close">닫기</button></form>
+</dialog>
 
 <script src="foods.js"></script>
 <script src="icons.js"></script>
@@ -64,6 +78,10 @@ const CATS = [
 const cats = document.getElementById("cats");
 const list = document.getElementById("list");
 const message = document.getElementById("message");
+const spin = document.getElementById("spin");
+const again = document.getElementById("again");
+const reel = document.getElementById("reel");
+const winnerText = document.getElementById("winner");
 const picks = [null, null, null, null, null]; // null은 "상관없음"
 
 // foods.js가 없거나 쉼표가 빠지면 목록을 읽을 수 없다
@@ -93,24 +111,53 @@ function matchFoods(picks) {
 
 function clearResult() {
   list.replaceChildren();
+  spin.hidden = true;
   message.textContent = foods ? "" : "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
+}
+
+// 그림과 이름이 들어간 음식 한 칸
+function foodBox(tag, food) {
+  const box = document.createElement(tag);
+  if (pictures[food[6]]) {
+    const img = document.createElement("img");
+    img.src = pictures[food[6]];
+    img.alt = "";
+    box.append(img);
+  }
+  box.append(food[0]);
+  return box;
 }
 
 function showResult() {
   const found = matchFoods(picks);
-  list.replaceChildren(...found.map(food => {
-    const li = document.createElement("li");
-    if (pictures[food[6]]) {
-      const img = document.createElement("img");
-      img.src = pictures[food[6]];
-      img.alt = "";
-      li.append(img);
-    }
-    li.append(food[0]);
-    return li;
-  }));
+  list.replaceChildren(...found.map(food => foodBox("li", food)));
+  spin.hidden = found.length < 2;
   message.textContent = found.length ? `추천 메뉴 ${found.length}개` : "딱 맞는 메뉴가 없어요. 조건을 하나 풀어보세요.";
 }
+
+// 뽑힌 음식을 맨 끝 칸에 두고, 그 칸까지 점점 느리게 넘긴다
+let spinning = null;
+function spinReel() {
+  const found = matchFoods(picks);
+  const pick = () => found[Math.floor(Math.random() * found.length)];
+  const winner = pick();
+  spinning?.cancel();
+  reel.replaceChildren(...Array.from({ length: 30 }, () => foodBox("div", pick())), foodBox("div", winner));
+  winnerText.textContent = "두구두구…";
+  again.disabled = true;
+  spinning = reel.animate(
+    [{ transform: "translateY(0)" }, { transform: `translateY(${-30 * 164}px)` }],
+    { duration: 3000, easing: "cubic-bezier(0.1, 0.6, 0.1, 1)", fill: "forwards" });
+  spinning.onfinish = () => {
+    winnerText.textContent = `오늘은 ${winner[0]}!`;
+    again.disabled = false;
+  };
+}
+spin.onclick = () => {
+  document.getElementById("roulette").showModal();
+  spinReel();
+};
+again.onclick = spinReel;
 
 cats.innerHTML = CATS.map(([title, options], i) => `<h2>${title}</h2><div class="options">` +
   ["", ...options].map(option =>
