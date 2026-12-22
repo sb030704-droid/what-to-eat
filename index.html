@@ -25,7 +25,11 @@
     list-style: none; margin: 28px 0 0; padding: 0; scroll-margin-top: 16px;
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
-  #list li { padding: 13px 12px; background: #edf5f0; border-radius: 10px; }
+  #list li {
+    display: flex; align-items: center; gap: 10px; min-height: 48px;
+    padding: 8px 10px; background: #edf5f0; border-radius: 10px;
+  }
+  #list img { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
   #message {
     position: fixed; left: 0; right: 0; bottom: 0; width: 100%; min-height: 60px;
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
@@ -40,6 +44,7 @@
 <button id="message" type="button" aria-live="polite"></button>
 
 <script src="foods.js"></script>
+<script src="icons.js"></script>
 <script>
 const CATS = [
   ["끼니", ["아침", "점심", "저녁"]],
@@ -57,6 +62,22 @@ const picks = [null, null, null, null, null]; // null은 "상관없음"
 let foods = null;
 try { if (!FOODS.includes(undefined)) foods = FOODS; } catch {}
 
+// 도트 아이콘을 이름별로 한 번씩만 그림으로 바꿔둔다
+const pictures = {};
+if (typeof ICONS !== "undefined") {
+  for (const [name, rows] of Object.entries(ICONS)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 16;
+    const pen = canvas.getContext("2d");
+    rows.forEach((row, y) => [...row].forEach((color, x) => {
+      if (color === ".") return;
+      pen.fillStyle = ICON_COLORS[color];
+      pen.fillRect(x, y, 1, 1);
+    }));
+    pictures[name] = canvas.toDataURL();
+  }
+}
+
 function matchFoods(picks) {
   return foods.filter(food => picks.every((pick, i) =>
     pick === null || (i === 0 ? food[1].split(" ").includes(pick) : food[i + 1] === pick)));
@@ -66,7 +87,13 @@ function showResult() {
   const found = foods && picks.some(pick => pick !== null) ? matchFoods(picks) : [];
   list.replaceChildren(...found.map(food => {
     const li = document.createElement("li");
-    li.textContent = food[0];
+    if (pictures[food[6]]) {
+      const img = document.createElement("img");
+      img.src = pictures[food[6]];
+      img.alt = "";
+      li.append(img);
+    }
+    li.append(food[0]);
     return li;
   }));
   if (!foods) message.textContent = "음식 목록(foods.js)을 읽지 못했어요. 파일이 index.html과 같은 폴더에 있는지, 쉼표나 따옴표가 빠지지 않았는지 확인해 주세요.";
